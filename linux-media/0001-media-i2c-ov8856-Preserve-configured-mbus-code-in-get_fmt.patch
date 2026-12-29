@@ -1,0 +1,50 @@
+From: GuXin <2980440969@qq.com>
+Subject: [PATCH 1/2] media: i2c: ov8856: Preserve configured mbus code in get_fmt
+
+When userspace (such as libcamera) configures the OV8856 subdev with a
+non-default media bus format (e.g. MEDIA_BUS_FMT_SBGGR10_1X10 in 2-lane
+mode, where mode->default_mbus_index is SGRBG10_1X10), subsequent link
+validation during media_pipeline_start() invokes ov8856_get_format()
+with a zero-initialized v4l2_subdev_format (fmt->format.code == 0).
+
+Because ov8856_get_format() passes that uninitialized fmt->format
+directly to ov8856_update_pad_format(), the lookup for fmt->format.code
+fails, causing ov8856_update_pad_format() to reset cur_mbus_index back
+to mode->default_mbus_index and return a different mbus code than the
+one configured via set_fmt(). Pipeline link validation then fails with
+-EPIPE.
+
+Populate fmt->format.code from ov8856_mbus_codes[ov8856->cur_mbus_index]
+before calling ov8856_update_pad_format() in the ACTIVE branch of
+ov8856_get_format(), preserving the active configured media bus format.
+
+Tested on Xiaomi Pad 5 Pro (sm8250-xiaomi-elish) with qcom-camss and
+libcamera SimplePipeline + SoftISP (ov8856 2-lane front camera).
+
+Signed-off-by: GuXin <2980440969@qq.com>
+---
+ drivers/media/i2c/ov8856.c | 7 +++++--
+ 1 file changed, 5 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/media/i2c/ov8856.c b/drivers/media/i2c/ov8856.c
+index e2998cfa0..7a4c2d91f 100644
+--- a/drivers/media/i2c/ov8856.c
++++ b/drivers/media/i2c/ov8856.c
+@@ -2167,11 +2167,14 @@ static int ov8856_get_format(struct v4l2_subdev *sd,
+ 	struct ov8856 *ov8856 = to_ov8856(sd);
+ 
+ 	mutex_lock(&ov8856->mutex);
+-	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY)
++	if (fmt->which == V4L2_SUBDEV_FORMAT_TRY) {
+ 		fmt->format = *v4l2_subdev_state_get_format(sd_state,
+ 							    fmt->pad);
+-	else
++	} else {
++		fmt->format.code = ov8856_mbus_codes[ov8856->cur_mbus_index];
+ 		ov8856_update_pad_format(ov8856, ov8856->cur_mode, &fmt->format);
++	}
+ 
+ 	mutex_unlock(&ov8856->mutex);
+ 
+-- 
+2.43.0

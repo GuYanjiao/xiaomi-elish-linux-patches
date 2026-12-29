@@ -1,0 +1,142 @@
+From: GuXin <2980440969@qq.com>
+Subject: [PATCH 2/2] arm64: dts: qcom: sm8250-xiaomi-elish: fix camera pinctrl parent and rear rotation
+
+1. Move cam_front_default, cam_rear_default, and pm8008_default pinctrl
+   states out of &q6afedai into &tlmm where GPIO pinctrl states belong.
+   Previously pm8008 (15-0008) failed to acquire its pinctrl handle and
+   deferred probe indefinitely, blocking camera regulator power-up.
+2. Correct the rear ov13b10 camera mounting rotation from 90 to 270
+   degrees so libcamera/PipeWire preview orientation matches the
+   physical sensor mount.
+
+Tested on Xiaomi Pad 5 Pro (CSOT panel, Linux 6.19.14).
+
+Signed-off-by: GuXin <2980440969@qq.com>
+---
+ .../dts/qcom/sm8250-xiaomi-elish-common.dtsi  | 100 +++++++++---------
+ 1 file changed, 51 insertions(+), 49 deletions(-)
+
+diff --git a/arch/arm64/boot/dts/qcom/sm8250-xiaomi-elish-common.dtsi b/arch/arm64/boot/dts/qcom/sm8250-xiaomi-elish-common.dtsi
+index a71db09fb..088e99b2b 100644
+--- a/arch/arm64/boot/dts/qcom/sm8250-xiaomi-elish-common.dtsi
++++ b/arch/arm64/boot/dts/qcom/sm8250-xiaomi-elish-common.dtsi
+@@ -801,7 +801,7 @@ camera@10 {
+ 		dvdd-supply = <&vreg_l2p_1p2>;
+ 
+ 		orientation = <1>;
+-		rotation = <90>;
++		rotation = <270>;
+ 
+ 		port {
+ 			ov13b10_ep: endpoint {
+@@ -1168,54 +1168,6 @@ &qupv3_id_2 {
+ };
+ 
+ &q6afedai {
+-	cam_front_default: cam-front-default-state {
+-		mclk-pins {
+-			pins = "gpio97";
+-			function = "cam_mclk";
+-			drive-strength = <2>;
+-			bias-disable;
+-		};
+-
+-		reset-n-pins {
+-			pins = "gpio109";
+-			function = "gpio";
+-			drive-strength = <2>;
+-			bias-disable;
+-		};
+-	};
+-
+-	cam_rear_default: cam-rear-default-state {
+-		mclk-pins {
+-			pins = "gpio94";
+-			function = "cam_mclk";
+-			drive-strength = <2>;
+-			bias-disable;
+-		};
+-
+-		reset-n-pins {
+-			pins = "gpio93";
+-			function = "gpio";
+-			drive-strength = <2>;
+-			bias-disable;
+-		};
+-	};
+-
+-	pm8008_default: pm8008-default-state {
+-		int-pins {
+-			pins = "gpio84";
+-			function = "gpio";
+-			drive-strength = <2>;
+-			bias-disable;
+-		};
+-
+-		reset-n-pins {
+-			pins = "gpio76";
+-			function = "gpio";
+-			drive-strength = <2>;
+-			bias-pull-up;
+-		};
+-	};
+-
+ 	dai@56 {
+ 		reg = <TERTIARY_TDM_RX_0>;
+ 		qcom,tdm-sync-mode = <0>;
+@@ -1615,3 +1567,53 @@ wcd_tx: wcd9380-tx@0,3 {
+ 		qcom,tx-port-mapping = <2 3 4 5>;
+ 	};
+ };
++
++&tlmm {
++	cam_front_default: cam-front-default-state {
++		mclk-pins {
++			pins = "gpio97";
++			function = "cam_mclk";
++			drive-strength = <2>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio109";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
++	cam_rear_default: cam-rear-default-state {
++		mclk-pins {
++			pins = "gpio94";
++			function = "cam_mclk";
++			drive-strength = <2>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio93";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++	};
++
++	pm8008_default: pm8008-default-state {
++		int-pins {
++			pins = "gpio84";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-disable;
++		};
++
++		reset-n-pins {
++			pins = "gpio76";
++			function = "gpio";
++			drive-strength = <2>;
++			bias-pull-up;
++		};
++	};
++};
+-- 
+2.43.0

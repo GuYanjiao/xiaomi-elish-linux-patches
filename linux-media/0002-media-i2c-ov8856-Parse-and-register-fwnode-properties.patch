@@ -1,0 +1,55 @@
+From: GuXin <2980440969@qq.com>
+Subject: [PATCH 2/2] media: i2c: ov8856: Parse and register fwnode properties
+
+Parse device orientation and rotation properties from firmware nodes via
+v4l2_fwnode_device_parse() and register the corresponding read-only V4L2
+controls (V4L2_CID_CAMERA_ORIENTATION and V4L2_CID_CAMERA_SENSOR_ROTATION)
+in ov8856_init_controls(). Increase the initial control handler hint
+from 8 to 12 to accommodate all existing controls plus the two fwnode
+properties.
+
+This allows userspace frameworks such as libcamera to properly identify
+camera location (front/back) and mounting rotation from Device Tree / ACPI.
+
+Tested on Xiaomi Pad 5 Pro (sm8250-xiaomi-elish) with libcamera v0.7.0.
+
+Signed-off-by: GuXin <2980440969@qq.com>
+---
+ drivers/media/i2c/ov8856.c | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/drivers/media/i2c/ov8856.c b/drivers/media/i2c/ov8856.c
+index 7a4c2d91f..1a101a66e 100644
+--- a/drivers/media/i2c/ov8856.c
++++ b/drivers/media/i2c/ov8856.c
+@@ -1887,12 +1887,13 @@ static const struct v4l2_ctrl_ops ov8856_ctrl_ops = {
+ 
+ static int ov8856_init_controls(struct ov8856 *ov8856)
+ {
++	struct v4l2_fwnode_device_properties props;
+ 	struct v4l2_ctrl_handler *ctrl_hdlr;
+ 	s64 exposure_max, h_blank;
+ 	int ret;
+ 
+ 	ctrl_hdlr = &ov8856->ctrl_handler;
+-	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 8);
++	ret = v4l2_ctrl_handler_init(ctrl_hdlr, 12);
+ 	if (ret)
+ 		return ret;
+ 
+@@ -1951,6 +1952,13 @@ static int ov8856_init_controls(struct ov8856 *ov8856)
+ 			  V4L2_CID_HFLIP, 0, 1, 1, 0);
+ 	v4l2_ctrl_new_std(ctrl_hdlr, &ov8856_ctrl_ops,
+ 			  V4L2_CID_VFLIP, 0, 1, 1, 0);
++
++	ret = v4l2_fwnode_device_parse(ov8856->dev, &props);
++	if (ret)
++		return ret;
++
++	v4l2_ctrl_new_fwnode_properties(ctrl_hdlr, &ov8856_ctrl_ops, &props);
++
+ 	if (ctrl_hdlr->error)
+ 		return ctrl_hdlr->error;
+ 
+-- 
+2.43.0
